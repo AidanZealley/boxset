@@ -1,0 +1,6 @@
+/.plans
+/.design
+node_modules
+dist
+.env
+/data
