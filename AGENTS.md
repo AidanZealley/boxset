@@ -41,6 +41,9 @@ it before changing how state, layout or tools work.
   typechecks and tests one at a time.
 - Never connect a dev boxset to a live Familiar's main assistants, or change
   live Familiar's config. Use a test Familiar.
+- The repo is public. Keep the home network out of tracked files: addresses,
+  hostnames, tailnet names and tokens belong in `.env` or the gitignored
+  `.plans`.
 
 ## Checks
 
