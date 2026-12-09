@@ -24,6 +24,7 @@ export default defineConfig({
       '/state': server,
       '/mcp': server,
       '/video': { target: server, ws: true },
+      '/_dev': server,
     },
   },
 })

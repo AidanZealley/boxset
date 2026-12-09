@@ -7,9 +7,9 @@ const LONGEST = 2 ** 31 - 1
 /**
  * Sends `expire` when something falls due. A reconcile loop: the one
  * timeout is derived from the display (`nextDeadline`), re-armed after
- * every change and after it fires. Firing early, late or after the
- * deadline moved is harmless, as `expire` checks the clock itself and a
- * no-op `expire` changes nothing.
+ * every change, every clock jump and after it fires. Firing early, late or
+ * after the deadline moved is harmless, as `expire` checks the clock itself
+ * and a no-op `expire` changes nothing.
  */
 export function startScheduler(store: DisplayStore) {
   let timeout: NodeJS.Timeout | undefined
@@ -28,5 +28,6 @@ export function startScheduler(store: DisplayStore) {
     }, delay)
   }
   store.subscribe(reconcile)
+  store.clock.subscribe(reconcile)
   reconcile()
 }

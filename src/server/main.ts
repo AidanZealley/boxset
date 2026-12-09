@@ -18,7 +18,9 @@ import { createDisplayStore } from './store.ts'
 import { videoRoutes } from './video.ts'
 
 const config = loadConfig()
-const store = createDisplayStore(loadDisplay(config.stateFile))
+// Only loaded in dev, so production runs none of it.
+const dev = config.dev ? (await import('./dev/index.ts')).devTools() : null
+const store = createDisplayStore(loadDisplay(config.stateFile), dev?.clock)
 store.subscribe((display) => saveDisplay(config.stateFile, display))
 // Clears focus that ran out while the server was down, then keeps time.
 store.dispatch({ type: 'expire' })
@@ -28,9 +30,12 @@ startScheduler(store)
 const frigate = config.frigate
   ? frigateSource(config.frigate, () => mcp.notify.toolsChanged())
   : null
-const mcp = mcpHandler(store, config, {
-  cameras: async () => (frigate ? frigate.cameras() : []),
-})
+const mcp = mcpHandler(
+  store,
+  config,
+  { cameras: async () => (frigate ? frigate.cameras() : []) },
+  dev?.instrument,
+)
 const web = resolve(import.meta.dirname, '../../dist')
 
 const app = new Hono()
@@ -62,11 +67,15 @@ app.get('/state', (c) =>
         data: JSON.stringify(snapshot),
       })
     }
-    const unsubscribe = store.subscribe(() => void send())
+    // A clock jump (dev only) changes what the TV shows, like a change.
+    const stop = [
+      store.subscribe(() => void send()),
+      store.clock.subscribe(() => void send()),
+    ]
     // Comments keep idle connections from being closed along the way.
     const keepAlive = setInterval(() => void stream.write(': ping\n\n'), 25_000)
     stream.onAbort(() => {
-      unsubscribe()
+      stop.forEach((unsubscribe) => unsubscribe())
       clearInterval(keepAlive)
     })
     await send()
@@ -76,6 +85,10 @@ app.get('/state', (c) =>
 
 if (frigate) {
   app.route('/video', videoRoutes(frigate))
+}
+
+if (dev) {
+  app.route('/_dev', dev.routes(store))
 }
 
 // The built TV page; in dev, Vite serves it and proxies the rest here.

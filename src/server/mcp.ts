@@ -111,10 +111,13 @@ async function displayServer(
   store: DisplayStore,
   name: string,
   lists: OptionLists,
+  instrument?: (server: McpServer) => void,
 ) {
   const offered = await offer(lists)
   const kinds = offered.map(({ panel }) => panel.kind) as [string, ...string[]]
   const server = new McpServer({ name: 'boxset', version: '0.1.0' })
+  // The dev tools' call log, before the tools are registered.
+  instrument?.(server)
 
   const change = (command: Command): CallToolResult => {
     try {
@@ -222,7 +225,8 @@ export const mcpHandler = (
   store: DisplayStore,
   config: Config,
   lists: OptionLists,
+  instrument?: (server: McpServer) => void,
 ) =>
-  createMcpHandler(() => displayServer(store, config.name, lists), {
+  createMcpHandler(() => displayServer(store, config.name, lists, instrument), {
     onerror: (error) => console.error('mcp:', error),
   })

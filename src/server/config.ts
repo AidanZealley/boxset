@@ -27,6 +27,8 @@ export type Config = {
     /** Camera id → what people call it, where the id is unclear. */
     labels: Record<string, string>
   } | null
+  /** `BOXSET_DEV=1` (`pnpm dev`): the dev tools' clock, call log and routes. */
+  dev: boolean
 }
 
 export function loadConfig(): Config {
@@ -45,5 +47,6 @@ export function loadConfig(): Config {
           ),
         }
       : null,
+    dev: process.env.BOXSET_DEV === '1',
   }
 }

@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "concurrently -n server,web -c blue,magenta \"pnpm dev:server\" \"pnpm dev:web\"",
-    "dev:server": "node --env-file-if-exists=.env --watch src/server/main.ts",
+    "dev:server": "BOXSET_DEV=1 node --env-file-if-exists=.env --watch src/server/main.ts",
     "dev:web": "vite",
     "build": "vite build",
     "start": "node --env-file-if-exists=.env src/server/main.ts",
