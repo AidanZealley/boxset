@@ -1,9 +1,11 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
 import { bearerAuth } from 'hono/bearer-auth'
+import { createMiddleware } from 'hono/factory'
 import { streamSSE } from 'hono/streaming'
 import type { Snapshot } from '../core/display.ts'
 import { loadConfig } from './config.ts'
@@ -26,6 +28,18 @@ const app = new Hono()
 
 app.use('/mcp', bearerAuth({ token: config.token }))
 app.all('/mcp', (c) => mcp.fetch(c.req.raw))
+
+// What the TV reads needs the screen key, sent as `?key=` because
+// EventSource can't set headers. Static files stay open.
+const digest = (value: string) => createHash('sha256').update(value).digest()
+const screenKey = digest(config.screenKey)
+const screen = createMiddleware(async (c, next) => {
+  if (!timingSafeEqual(digest(c.req.query('key') ?? ''), screenKey)) {
+    return c.text('Open this screen with its key.', 401)
+  }
+  await next()
+})
+app.use('/state', screen)
 
 // The TV's view of the display: a full snapshot now and after every change,
 // with the server's time so the TV's countdowns agree with it.

@@ -61,3 +61,12 @@ function Clock() {
     </div>
   )
 }
+
+/** What a page opened without its key shows. */
+export function NoKey() {
+  return (
+    <main className="flex h-dvh items-center justify-center p-8 text-center text-[4vh] text-muted-foreground">
+      Open this screen with its key: /?key=…
+    </main>
+  )
+}

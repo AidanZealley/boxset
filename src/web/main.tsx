@@ -2,12 +2,13 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
 import { followDisplay } from './lib/display.ts'
-import { Screen } from './screen.tsx'
+import { screenKey } from './lib/key.ts'
+import { NoKey, Screen } from './screen.tsx'
 
-followDisplay()
+if (screenKey) {
+  followDisplay()
+}
 
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <Screen />
-  </StrictMode>,
+  <StrictMode>{screenKey ? <Screen /> : <NoKey />}</StrictMode>,
 )

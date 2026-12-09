@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { create } from 'zustand'
 import type { Display, Snapshot } from '../../core/display.ts'
+import { keyed } from './key.ts'
 
 type Mirror = {
   /** The server's latest snapshot; never changed here. Null until the first. */
@@ -22,7 +23,7 @@ export const useDisplay = create<Mirror>()(() => ({
 
 /** Follows `/state`; EventSource reconnects by itself after a drop. */
 export function followDisplay() {
-  const source = new EventSource('/state')
+  const source = new EventSource(keyed('/state'))
   source.addEventListener('snapshot', (event) => {
     const { display, now }: Snapshot = JSON.parse(event.data)
     useDisplay.setState({ display, offset: now - Date.now(), connected: true })

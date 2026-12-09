@@ -30,8 +30,13 @@ it before changing how state, layout or tools work.
 
 ## Running
 
-- `.env` needs `BOXSET_NAME` (the display's spoken name) and `BOXSET_TOKEN`
-  (`pnpm -s new-token`); see `.env.example`.
+- `.env` needs `BOXSET_NAME` (the display's spoken name), `BOXSET_TOKEN`
+  (for MCP) and `BOXSET_SCREEN_KEY` (for the TV page), each token from
+  `pnpm -s new-token`. See `.env.example`.
+- The TV page is `/?key=<BOXSET_SCREEN_KEY>`; the kiosk bookmarks it. The
+  page sends the key as `?key=` on `/state`, which refuses without it
+  (EventSource can't send headers). The key can only watch the display;
+  the MCP token can change it.
 - `pnpm dev` runs the server (port 4320) and Vite (port 5180) bound to all
   interfaces. Share the LAN and tailnet URLs, not localhost.
 - MCP is at `/mcp` with `Authorization: Bearer <token>`. Try tools with
