@@ -130,3 +130,14 @@
     @apply font-sans;
   }
 }
+
+/* A done timer: the panel swings to the primary colour and back. */
+@theme {
+  --animate-flash: flash 0.8s ease-in-out infinite alternate;
+  @keyframes flash {
+    to {
+      background-color: var(--color-primary);
+      color: var(--color-primary-foreground);
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import type { panels } from './index.ts'
 import { StepsView } from './steps/view.tsx'
 import { TextView } from './text/view.tsx'
+import { TimerView } from './timer/view.tsx'
 import type { PanelView } from './view.ts'
 
 type Definition = (typeof panels)[number]
@@ -11,4 +12,5 @@ export const views: {
 } = {
   text: TextView,
   steps: StepsView,
+  timer: TimerView,
 }

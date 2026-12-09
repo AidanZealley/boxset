@@ -104,4 +104,26 @@ describe('reduce', () => {
       ).toThrow(CommandError)
     }
   })
+
+  it("keeps a timer's end time, from the length it was sent and now", () => {
+    const timer = (params: unknown): Command => ({
+      type: 'show',
+      kind: 'timer',
+      params,
+    })
+    const display = reduce(
+      emptyDisplay,
+      timer({ title: 'Pasta', seconds: 600 }),
+      5000,
+    )
+    expect(display.panels[0].params).toEqual({
+      title: 'Pasta',
+      seconds: 600,
+      endsAt: 605_000,
+    })
+    // The Familiar sends a length; the end time is the reducer's to set.
+    expect(() =>
+      reduce(emptyDisplay, timer({ seconds: 600, endsAt: 1 }), 0),
+    ).toThrow(CommandError)
+  })
 })

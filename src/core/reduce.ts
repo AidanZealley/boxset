@@ -6,6 +6,7 @@ import {
   type Panel,
   Seconds,
 } from './display.ts'
+import { inputSchema, toParams } from './panel.ts'
 import { panelKinds } from '../panels/index.ts'
 
 /** Every change to the display. The store applies them, one at a time. */
@@ -83,10 +84,10 @@ function apply(display: Display, command: Command, now: number): Display {
           `There's no panel kind "${command.kind}". Kinds: ${[...panelKinds.keys()].join(', ')}.`,
         )
       }
-      const params = definition.params.safeParse(command.params)
-      if (!params.success) {
+      const input = inputSchema(definition).safeParse(command.params)
+      if (!input.success) {
         throw new CommandError(
-          `Those params don't suit a ${command.kind} panel: ${z.prettifyError(params.error)}`,
+          `Those params don't suit a ${command.kind} panel: ${z.prettifyError(input.error)}`,
         )
       }
       if (command.id !== undefined && !ID.test(command.id)) {
@@ -98,7 +99,7 @@ function apply(display: Display, command: Command, now: number): Display {
       const panel: Panel = {
         id: command.id ?? nextId(display.panels, command.kind),
         kind: command.kind,
-        params: params.data,
+        params: toParams(definition, input.data, now),
         hint:
           command.hint === undefined
             ? (previous?.hint ?? null)

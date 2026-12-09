@@ -6,8 +6,9 @@ import {
 import { z } from 'zod'
 import { layout } from '../core/arrange.ts'
 import { type Display, Hint, Seconds } from '../core/display.ts'
+import { fromParams, inputSchema } from '../core/panel.ts'
 import { type Command, CommandError } from '../core/reduce.ts'
-import { panels } from '../panels/index.ts'
+import { panelKinds, panels } from '../panels/index.ts'
 import type { Config } from './config.ts'
 import type { DisplayStore } from './store.ts'
 
@@ -15,13 +16,23 @@ const reply = (value: unknown): CallToolResult => ({
   content: [{ type: 'text', text: JSON.stringify(value) }],
 })
 
-/** Where each panel is, for the Familiar to talk about ("the note top left"). */
-const describe = (display: Display, withParams: boolean) => {
+/**
+ * Where each panel is, for the Familiar to talk about ("the note top left").
+ * Params are in the terms the Familiar sends them, as of `now`.
+ */
+const describe = (display: Display, withParams: boolean, now: number) => {
   const { slots, hidden } = layout(display)
   const byId = new Map(display.panels.map((panel) => [panel.id, panel]))
   const entry = (id: string, area?: string) => {
     const { kind, params } = byId.get(id)!
-    return { id, kind, ...(area && { area }), ...(withParams && { params }) }
+    return {
+      id,
+      kind,
+      ...(area && { area }),
+      ...(withParams && {
+        params: fromParams(panelKinds.get(kind)!, params, now),
+      }),
+    }
   }
   return {
     focus: display.focus?.panel ?? null,
@@ -43,7 +54,7 @@ function displayServer(store: DisplayStore, name: string) {
 
   const change = (command: Command): CallToolResult => {
     try {
-      return reply(describe(store.dispatch(command), false))
+      return reply(describe(store.dispatch(command), false, store.now()))
     } catch (error) {
       if (error instanceof CommandError) {
         return {
@@ -61,7 +72,7 @@ function displayServer(store: DisplayStore, name: string) {
       description: `What's on the ${name}: each panel, its area on screen and its params; hidden panels are out of view but can come back.`,
       inputSchema: z.object({}),
     },
-    () => reply(describe(store.getState(), true)),
+    () => reply(describe(store.getState(), true, store.now())),
   )
 
   server.registerTool(
@@ -74,10 +85,10 @@ function displayServer(store: DisplayStore, name: string) {
       reply(
         panels
           .filter((panel) => !kind || panel.kind === kind)
-          .map(({ kind, description, params }) => ({
-            kind,
-            description,
-            params: z.toJSONSchema(params),
+          .map((panel) => ({
+            kind: panel.kind,
+            description: panel.description,
+            params: z.toJSONSchema(inputSchema(panel)),
           })),
       ),
   )
@@ -96,7 +107,9 @@ function displayServer(store: DisplayStore, name: string) {
           .describe('To replace a panel, or to name a new one.'),
         kind: z.enum(kinds),
         params: z.union(
-          panels.map((panel) => panel.params.describe(`For ${panel.kind}`)),
+          panels.map((panel) =>
+            inputSchema(panel).describe(`For ${panel.kind}`),
+          ),
         ),
         hint: Hint.optional(),
       }),
