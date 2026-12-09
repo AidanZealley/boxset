@@ -56,6 +56,8 @@ it before changing how state, layout or tools work.
   page sends the key as `?key=` on `/state` and `/video/*`, which refuse
   without it (EventSource and WebSocket can't send headers). The key can
   only watch the display; the MCP token can change it.
+- Browsers mute YouTube's autoplay until someone taps or presses a key;
+  the kiosk's Chrome takes `--autoplay-policy=no-user-gesture-required`.
 - `pnpm dev` runs the server (port 4320) and Vite (port 5180, proxying
   `/state`, `/mcp` and `/video` with WebSockets) bound to all interfaces. Share the LAN and tailnet URLs, not localhost.
 - MCP is at `/mcp` with `Authorization: Bearer <token>`. Try tools with
