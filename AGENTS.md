@@ -10,6 +10,14 @@ it before changing how state, layout or tools work.
   Every change is a `Command` through `reduce` in `src/core/reduce.ts`, which
   holds the invariants. Don't add another path that changes the display; add a
   command.
+- Time is stored only as absolute timestamps (`Focus.until`, a timer's
+  `endsAt`); nothing ticks on the server. Server code reads the clock from
+  `store.now` (injected in `createDisplayStore`), never `Date.now()`, and
+  `reduce` gets it as `now`. `src/server/scheduler.ts` sends `expire` at
+  `nextDeadline`; a new kind of deadline goes in `nextDeadline` and `expire`.
+- A kind whose Familiar-facing params differ from what's kept (a timer's
+  `seconds` vs `endsAt`) declares `input` in its `panel.ts`; see
+  `src/core/panel.ts`.
 - Layout is derived, never stored: `arrange` in `src/core/arrange.ts`. The TV
   page and `get_display` both call it, so they can't disagree.
 - `src/core`, `src/server` and each panel's `panel.ts` run on the server and
