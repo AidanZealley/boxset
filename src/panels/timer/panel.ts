@@ -10,7 +10,7 @@ import { definePanel } from '../../core/panel.ts'
 export const timer = definePanel({
   kind: 'timer',
   description:
-    'A countdown. It flashes when done and stays until removed. Show it again with the same id to change the time; in get_display, seconds is the time left.',
+    'A countdown; flashes when done, until removed. In get_display, seconds is the time left.',
   shapes: ['full', 'tall', 'wide', 'quarter'],
   params: z
     .object({
