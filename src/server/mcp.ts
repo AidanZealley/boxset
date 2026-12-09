@@ -123,10 +123,12 @@ function displayServer(store: DisplayStore, name: string) {
   server.registerTool(
     'focus',
     {
-      description: `Shows one panel full screen on the ${name} until cleared with null. Showing another panel clears it.`,
-      inputSchema: z.object({ panel: z.string().nullable() }),
+      description: `Shows one panel full screen on the ${name}, until cleared or another panel is shown.`,
+      inputSchema: z.object({
+        panel: z.string().optional().describe('Its id; leave out to clear.'),
+      }),
     },
-    ({ panel }) => change({ type: 'focus', panel }),
+    ({ panel }) => change({ type: 'focus', panel: panel ?? null }),
   )
 
   return server

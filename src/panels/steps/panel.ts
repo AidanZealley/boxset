@@ -14,6 +14,7 @@ export const steps = definePanel({
         .number()
         .int()
         .min(1)
+        .max(99)
         .optional()
         .describe('The step being done, from 1.'),
     })
