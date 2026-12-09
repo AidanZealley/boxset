@@ -88,6 +88,8 @@ if (frigate) {
 }
 
 if (dev) {
+  // They change the display and show MCP calls: no more open than /state.
+  app.use('/_dev/*', screen)
   app.route('/_dev', dev.routes(store))
 }
 

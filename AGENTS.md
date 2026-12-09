@@ -61,8 +61,8 @@ it before changing how state, layout or tools work.
 - MCP is at `/mcp` with `Authorization: Bearer <token>`. Try tools with
   `npx @modelcontextprotocol/inspector --cli http://<host>:4320/mcp --transport http --header "Authorization: Bearer <token>" --method tools/list`.
 - State lives in `data/display.json`; delete it to start empty.
-- Dev tools: `/dev` on the Vite server (for a phone or laptop), or the TV page
-  with `?dev` or `` ` ``. Send commands, watch MCP calls, see the layout and
+- Dev tools: `/dev?key=<key>` on the Vite server (for a phone or laptop), or
+  the TV page with `&dev` or `` ` ``. Send commands, watch MCP calls, see the layout and
   move the clock forward.
 - The dev host is an old MacBook that reboots under load: run installs, builds,
   typechecks and tests one at a time.

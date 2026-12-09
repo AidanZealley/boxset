@@ -15,10 +15,12 @@ Run `pnpm dev`. To run a second copy beside another checkout's, pick other
 ports: `PORT=4321` in `.env`, then `pnpm dev:server` and
 `PORT=4321 pnpm dev:web --port 5181`.
 
-- `/dev` on the Vite dev server: the tools on their own page, for a laptop
-  or phone driving the TV.
-- The TV page with `?dev`, or press `` ` `` on it: the same tools in a side
-  sheet, and each slot labelled with its area and panel id. `` ` `` again
+Both take the screen key, as the TV page does:
+
+- `/dev?key=<BOXSET_SCREEN_KEY>` on the Vite dev server: the tools on their
+  own page, for a laptop or phone driving the TV.
+- The TV page with `&dev`, or press `` ` `` on it: the same tools in a side
+  panel, and each slot labelled with its area and panel id. `` ` `` again
   hides them.
 
 Tabs:
@@ -102,6 +104,7 @@ taken: keep `instrument` (a 3-line change to `mcp.ts` rather than wrapping
 each tool, while stage 3 edits the same file), and note what a reset does to
 focus.
 
-Security: in dev the `/_dev` endpoints have no token, like `/state`. They
-can change the display and show MCP arguments to anyone who can reach the
-dev server, which is why they exist only with `BOXSET_DEV=1`.
+Security: the `/_dev` endpoints take the screen key (`?key=`), like
+`/state`, not the MCP token. So in dev, whoever has the screen key can also
+change the display and see MCP arguments, which is why they exist only with
+`BOXSET_DEV=1`.
