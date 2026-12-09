@@ -1,5 +1,11 @@
 import { z } from 'zod'
-import { type Display, type Hint, MAX_PANELS, type Panel } from './display.ts'
+import {
+  type Display,
+  type Hint,
+  MAX_PANELS,
+  type Panel,
+  Seconds,
+} from './display.ts'
 import { panelKinds } from '../panels/index.ts'
 
 /** Every change to the display. The store applies them, one at a time. */
@@ -14,7 +20,10 @@ export type Command =
       hint?: Hint
     }
   | { type: 'remove'; panel: string }
-  | { type: 'focus'; panel: string | null }
+  /** Full screen until cleared, or for `seconds`; `null` clears. */
+  | { type: 'focus'; panel: string | null; seconds?: number }
+  /** Ends whatever's due by now (focus `until`). Sent by the scheduler. */
+  | { type: 'expire' }
 
 /** A command that can't apply, with a message for whoever sent it. */
 export class CommandError extends Error {}
@@ -41,22 +50,31 @@ const find = (display: Display, id: string) => {
 /**
  * Applies `command` to `display`, returning the next display or throwing a
  * `CommandError`. Pure: everything it needs is in its arguments, so the
- * store is its only caller and tests need nothing else. `now` is for
- * time-based commands (focus `until`, from stage 2).
+ * store is its only caller and tests need nothing else. `now` is the
+ * store's clock, read once per command.
  *
  * Holds the invariants: focus names an existing panel, ids are unique,
- * params pass their kind's schema, and `version` always goes up.
+ * params pass their kind's schema, nothing is left due by `now` after an
+ * `expire`, and `version` goes up on every change. A command that changes
+ * nothing returns `display` itself, so the store has nothing to send.
  */
 export function reduce(
   display: Display,
   command: Command,
-  _now: number,
+  now: number,
 ): Display {
-  const next = apply(display, command)
-  return { ...next, version: display.version + 1 }
+  const next = apply(display, command, now)
+  return next === display ? display : { ...next, version: display.version + 1 }
 }
 
-function apply(display: Display, command: Command): Display {
+/**
+ * When something next falls due, for the scheduler to send `expire` then;
+ * null if nothing will. Kept beside `expire` so the two agree.
+ */
+export const nextDeadline = (display: Display): number | null =>
+  display.focus?.until ?? null
+
+function apply(display: Display, command: Command, now: number): Display {
   switch (command.type) {
     case 'show': {
       const definition = panelKinds.get(command.kind)
@@ -102,14 +120,31 @@ function apply(display: Display, command: Command): Display {
       const panels = display.panels.filter((panel) => panel.id !== id)
       return { ...display, panels, focus: keepFocus(display.focus, panels) }
     }
-    case 'focus':
+    case 'focus': {
+      if (command.panel === null) {
+        return { ...display, focus: null }
+      }
+      const panel = find(display, command.panel)
+      if (command.seconds === undefined) {
+        return { ...display, focus: { panel, until: null } }
+      }
+      const seconds = Seconds.safeParse(command.seconds)
+      if (!seconds.success) {
+        throw new CommandError(
+          `Focus lasts from 1 second to a day; ${command.seconds} isn't.`,
+        )
+      }
       return {
         ...display,
-        focus:
-          command.panel === null
-            ? null
-            : { panel: find(display, command.panel), until: null },
+        focus: { panel, until: now + seconds.data * 1000 },
       }
+    }
+    case 'expire': {
+      const until = display.focus?.until
+      return until != null && until <= now
+        ? { ...display, focus: null }
+        : display
+    }
   }
 }
 

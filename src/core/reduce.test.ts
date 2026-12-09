@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { type Display, emptyDisplay, MAX_PANELS } from './display.ts'
-import { type Command, CommandError, reduce } from './reduce.ts'
+import { type Command, CommandError, nextDeadline, reduce } from './reduce.ts'
 
 const run = (...commands: Command[]) =>
   commands.reduce<Display>((d, c) => reduce(d, c, 0), emptyDisplay)
@@ -78,5 +78,30 @@ describe('reduce', () => {
     expect(
       reduce(focused, { type: 'remove', panel: 'text-2' }, 0).focus,
     ).toEqual(focused.focus)
+  })
+
+  it('ends focus at `until`: expire clears it then, and is a no-op before', () => {
+    const focused = reduce(
+      run(note('a')),
+      { type: 'focus', panel: 'text-1', seconds: 60 },
+      1000,
+    )
+    expect(focused.focus).toEqual({ panel: 'text-1', until: 61_000 })
+    expect(nextDeadline(focused)).toBe(61_000)
+
+    expect(reduce(focused, { type: 'expire' }, 60_999)).toBe(focused)
+    const expired = reduce(focused, { type: 'expire' }, 61_000)
+    expect(expired.focus).toBeNull()
+    expect(expired.version).toBe(focused.version + 1)
+    expect(nextDeadline(expired)).toBeNull()
+  })
+
+  it('refuses focus seconds outside a second to a day', () => {
+    const start = run(note('a'))
+    for (const seconds of [0, -5, 1.5, 86_401]) {
+      expect(() =>
+        reduce(start, { type: 'focus', panel: 'text-1', seconds }, 0),
+      ).toThrow(CommandError)
+    }
   })
 })

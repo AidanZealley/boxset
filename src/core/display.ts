@@ -59,3 +59,9 @@ export const emptyDisplay: Display = { panels: [], focus: null, version: 0 }
 
 /** The most panels kept; showing another drops the oldest. */
 export const MAX_PANELS = 8
+
+/** A length of time the Familiar asks for: up to a day. */
+export const Seconds = z.number().int().min(1).max(86_400)
+
+/** What the TV is sent: the display and the server's time, for clock drift. */
+export type Snapshot = { display: Display; now: number }

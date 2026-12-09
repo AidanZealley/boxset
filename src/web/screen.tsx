@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react'
 import { gridOf, layout, shapeOf } from '../core/arrange.ts'
 import type { PanelView } from '../panels/view.ts'
 import { views } from '../panels/views.ts'
 import { Badge } from '@/components/ui/badge.tsx'
-import { useDisplay } from '@/lib/display.ts'
+import { useDisplay, useNow } from '@/lib/display.ts'
 
 /** The whole screen: the display's panels where `layout` puts them. */
 export function Screen() {
@@ -46,11 +45,7 @@ export function Screen() {
 
 /** What an empty display shows. */
 function Clock() {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(timer)
-  }, [])
+  const now = new Date(useNow())
   return (
     <div className="col-span-2 row-span-2 flex flex-col items-center justify-center gap-[2vh]">
       <div className="text-[22vh] leading-none font-semibold tabular-nums">

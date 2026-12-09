@@ -5,7 +5,7 @@ import {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 import { layout } from '../core/arrange.ts'
-import { type Display, Hint } from '../core/display.ts'
+import { type Display, Hint, Seconds } from '../core/display.ts'
 import { type Command, CommandError } from '../core/reduce.ts'
 import { panels } from '../panels/index.ts'
 import type { Config } from './config.ts'
@@ -123,12 +123,18 @@ function displayServer(store: DisplayStore, name: string) {
   server.registerTool(
     'focus',
     {
-      description: `Shows one panel full screen on the ${name}, until cleared or another panel is shown.`,
+      description: `Shows one panel full screen on the ${name}, until cleared, another panel is shown, or \`seconds\` pass.`,
       inputSchema: z.object({
         panel: z.string().optional().describe('Its id; leave out to clear.'),
+        seconds: Seconds.optional(),
       }),
     },
-    ({ panel }) => change({ type: 'focus', panel: panel ?? null }),
+    ({ panel, seconds }) =>
+      change({
+        type: 'focus',
+        panel: panel ?? null,
+        ...(seconds !== undefined && { seconds }),
+      }),
   )
 
   return server
