@@ -43,7 +43,7 @@ it before changing how state, layout or tools work.
 - The clock is a `Clock` (`src/server/clock.ts`): `now()` plus jumps. Anything
   derived from the time as well as the display (the scheduler, `/state`)
   follows `store.clock.subscribe` as well as `store.subscribe`.
-- Dev tools (`src/server/dev/`, `src/web/dev/`; see `docs/dev-tools.md`)
+- Dev tools (`src/server/dev/`, `src/web/devtools/`; see `docs/dev-tools.md`)
   exist only with `BOXSET_DEV=1` and in Vite's dev build. They change the
   display only through `store.dispatch`, and time only through the dev clock.
 
@@ -63,7 +63,8 @@ it before changing how state, layout or tools work.
 - State lives in `data/display.json`; delete it to start empty.
 - Dev tools: `/dev?key=<key>` on the Vite server (for a phone or laptop), or
   the TV page with `&dev` or `` ` ``. Send commands, watch MCP calls, see the layout and
-  move the clock forward.
+  move the clock forward. Vite serves `src/web`'s files by path, so a page
+  route can't share a name with a folder there (`/dev` vs `devtools/`).
 - The dev host is an old MacBook that reboots under load: run installs, builds,
   typechecks and tests one at a time.
 - Never connect a dev boxset to a live Familiar's main assistants, or change

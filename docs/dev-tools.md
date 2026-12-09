@@ -7,7 +7,7 @@ the server's clock forward.
 They exist only when the server runs with `BOXSET_DEV=1` (`pnpm dev` sets
 it) and only in Vite's dev build of the page. `pnpm start` and `pnpm build`
 have none of it: the server never loads `src/server/dev/`, and the page's
-import of `src/web/dev/` is behind `import.meta.env.DEV`.
+import of `src/web/devtools/` is behind `import.meta.env.DEV`.
 
 ## Using them
 

@@ -6,7 +6,9 @@ import { screenKey } from './lib/key.ts'
 import { NoKey, Screen } from './screen.tsx'
 
 // Vite's dev build only; production builds leave the dev tools out.
-const Dev = import.meta.env.DEV ? lazy(() => import('./dev/index.tsx')) : null
+const Dev = import.meta.env.DEV
+  ? lazy(() => import('./devtools/index.tsx'))
+  : null
 
 if (screenKey) {
   followDisplay()
