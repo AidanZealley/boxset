@@ -23,7 +23,7 @@ export function Screen() {
         return (
           <section
             key={id}
-            className="@container-[size] animate-in overflow-hidden bg-card text-card-foreground duration-300 fade-in"
+            className="@container-[size] animate-in overflow-hidden rounded-xl bg-card text-card-foreground duration-300 fade-in"
             style={{
               gridColumn: `${grid.column} / span ${grid.columns}`,
               gridRow: `${grid.row} / span ${grid.rows}`,

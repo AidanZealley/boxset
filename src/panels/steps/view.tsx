@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { cn } from 'cn'
+import { cn } from '@/lib/utils'
 import type { PanelView } from '../view.ts'
 import type { steps } from './panel.ts'
 
@@ -31,7 +31,7 @@ export const StepsView: PanelView<typeof steps> = ({ params }) => {
               key={index}
               ref={state === 'now' ? current : undefined}
               className={cn(
-                'flex gap-[0.6em] px-[0.5em] py-[0.3em] leading-snug transition-colors',
+                'flex gap-[0.6em] rounded-lg px-[0.5em] py-[0.3em] leading-snug transition-colors',
                 state === 'now' && 'bg-primary text-primary-foreground',
                 state === 'done' && 'text-muted-foreground',
               )}
