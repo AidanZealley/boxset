@@ -7,12 +7,15 @@ import { Hono } from 'hono'
 import { bearerAuth } from 'hono/bearer-auth'
 import { createMiddleware } from 'hono/factory'
 import { streamSSE } from 'hono/streaming'
+import { WebSocketServer } from 'ws'
 import type { Snapshot } from '../core/display.ts'
 import { loadConfig } from './config.ts'
 import { mcpHandler } from './mcp.ts'
 import { loadDisplay, saveDisplay } from './persist.ts'
 import { startScheduler } from './scheduler.ts'
+import { frigateSource } from '../sources/frigate.ts'
 import { createDisplayStore } from './store.ts'
+import { videoRoutes } from './video.ts'
 
 const config = loadConfig()
 const store = createDisplayStore(loadDisplay(config.stateFile))
@@ -21,7 +24,13 @@ store.subscribe((display) => saveDisplay(config.stateFile, display))
 store.dispatch({ type: 'expire' })
 startScheduler(store)
 
-const mcp = mcpHandler(store, config)
+// Cameras, when Frigate is set; a change to them changes the tools.
+const frigate = config.frigate
+  ? frigateSource(config.frigate, () => mcp.notify.toolsChanged())
+  : null
+const mcp = mcpHandler(store, config, {
+  cameras: async () => (frigate ? frigate.cameras() : []),
+})
 const web = resolve(import.meta.dirname, '../../dist')
 
 const app = new Hono()
@@ -30,7 +39,7 @@ app.use('/mcp', bearerAuth({ token: config.token }))
 app.all('/mcp', (c) => mcp.fetch(c.req.raw))
 
 // What the TV reads needs the screen key, sent as `?key=` because
-// EventSource can't set headers. Static files stay open.
+// EventSource and WebSocket can't set headers. Static files stay open.
 const digest = (value: string) => createHash('sha256').update(value).digest()
 const screenKey = digest(config.screenKey)
 const screen = createMiddleware(async (c, next) => {
@@ -40,6 +49,7 @@ const screen = createMiddleware(async (c, next) => {
   await next()
 })
 app.use('/state', screen)
+app.use('/video/*', screen)
 
 // The TV's view of the display: a full snapshot now and after every change,
 // with the server's time so the TV's countdowns agree with it.
@@ -64,12 +74,22 @@ app.get('/state', (c) =>
   }),
 )
 
+if (frigate) {
+  app.route('/video', videoRoutes(frigate))
+}
+
 // The built TV page; in dev, Vite serves it and proxies the rest here.
 if (existsSync(web)) {
   app.use(serveStatic({ root: web }))
   app.get('*', serveStatic({ root: web, path: 'index.html' }))
 }
 
-serve({ fetch: app.fetch, port: config.port, hostname: '0.0.0.0' }, () =>
-  console.log(`boxset: "${config.name}" on port ${config.port}`),
+serve(
+  {
+    fetch: app.fetch,
+    port: config.port,
+    hostname: '0.0.0.0',
+    websocket: { server: new WebSocketServer({ noServer: true }) },
+  },
+  () => console.log(`boxset: "${config.name}" on port ${config.port}`),
 )

@@ -30,6 +30,7 @@ export default defineConfig([
     files: [
       'src/core/**/*.ts',
       'src/server/**/*.ts',
+      'src/sources/**/*.ts',
       'src/panels/**/panel.ts',
       'src/panels/index.ts',
     ],

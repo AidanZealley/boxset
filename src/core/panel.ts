@@ -1,6 +1,15 @@
 import type { z } from 'zod'
 import type { Shape } from './display.ts'
 
+/** One of the choices a source offers for a param, e.g. a camera. */
+export type Option = { id: string; label: string }
+
+/**
+ * The lists of options sources provide, by name. The server reads them at
+ * request time; the display keeps no copy.
+ */
+export type OptionList = 'cameras'
+
 /**
  * A panel kind's React-free half, shared by the server (tool schemas,
  * validation, layout) and the TV page. The view lives beside it in
@@ -18,6 +27,13 @@ export type PanelDefinition<
   shapes: readonly ['full', ...Shape[]]
   /** What's kept, and what the view gets. */
   params: Params
+  /**
+   * Params whose values come from a source, e.g. `{ camera: 'cameras' }`.
+   * The tools offer them as an enum of what exists now, and don't offer the
+   * kind while a list is empty. Kept params only need the param's type, as
+   * a choice can disappear later.
+   */
+  options?: Readonly<Record<string, OptionList>>
   /**
    * What the Familiar sends, when that isn't what's kept: a timer's length
    * rather than its end time. The reducer converts it with the store's

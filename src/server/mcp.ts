@@ -6,7 +6,13 @@ import {
 import { z } from 'zod'
 import { layout } from '../core/arrange.ts'
 import { type Display, Hint, Seconds } from '../core/display.ts'
-import { fromParams, inputSchema } from '../core/panel.ts'
+import {
+  fromParams,
+  inputSchema,
+  type Option,
+  type OptionList,
+  type PanelDefinition,
+} from '../core/panel.ts'
 import { type Command, CommandError } from '../core/reduce.ts'
 import { panelKinds, panels } from '../panels/index.ts'
 import type { Config } from './config.ts'
@@ -41,15 +47,73 @@ const describe = (display: Display, withParams: boolean, now: number) => {
   }
 }
 
-const kinds = panels.map((panel) => panel.kind) as [string, ...string[]]
+/** Reads each list of options; the server wires them to sources. */
+export type OptionLists = Record<OptionList, () => Promise<Option[]>>
+
+/**
+ * The kinds on offer now, each with the schema the Familiar fills in: a
+ * param backed by a list becomes an enum of what's in it. A kind whose list
+ * is empty isn't on offer. Built once per request, so every tool in it
+ * agrees.
+ */
+async function offer(lists: OptionLists) {
+  const read = Object.fromEntries(
+    await Promise.all(
+      Object.entries(lists).map(async ([name, list]) => [name, await list()]),
+    ),
+  ) as Record<OptionList, Option[]>
+  return panels.flatMap((panel: PanelDefinition) => {
+    const options = Object.entries(panel.options ?? {}).map(
+      ([param, list]) => [param, read[list]] as const,
+    )
+    if (options.some(([, list]) => list.length === 0)) {
+      return []
+    }
+    const schema = inputSchema(panel)
+    return [
+      {
+        panel,
+        options: Object.fromEntries(options),
+        schema:
+          options.length === 0
+            ? schema
+            : (schema as z.ZodObject).extend(
+                Object.fromEntries(
+                  options.map(([param, list]) => [param, choice(list)]),
+                ),
+              ),
+      },
+    ]
+  })
+}
+
+/** An enum of ids, naming only the ones whose label says more. */
+const choice = (list: Option[]) => {
+  const schema = z.enum(
+    list.map((option) => option.id) as [string, ...string[]],
+  )
+  const named = list.filter((option) => option.label !== option.id)
+  return named.length === 0
+    ? schema
+    : schema.describe(
+        named.map((option) => `${option.id}: ${option.label}`).join('; '),
+      )
+}
 
 /**
  * The display's MCP server, built afresh for every request: it's stateless,
  * so server restarts are invisible to clients. Tools only read the store or
  * send it commands. Kinds and their params come from the panel registry,
- * so adding a panel changes no tool.
+ * so adding a panel changes no tool; options come from `lists`, read once
+ * per request.
  */
-function displayServer(store: DisplayStore, name: string) {
+async function displayServer(
+  store: DisplayStore,
+  name: string,
+  lists: OptionLists,
+) {
+  const offered = await offer(lists)
+  const kinds = offered.map(({ panel }) => panel.kind) as [string, ...string[]]
   const server = new McpServer({ name: 'boxset', version: '0.1.0' })
 
   const change = (command: Command): CallToolResult => {
@@ -83,12 +147,13 @@ function displayServer(store: DisplayStore, name: string) {
     },
     ({ kind }) =>
       reply(
-        panels
-          .filter((panel) => !kind || panel.kind === kind)
-          .map((panel) => ({
+        offered
+          .filter(({ panel }) => !kind || panel.kind === kind)
+          .map(({ panel, schema, options }) => ({
             kind: panel.kind,
             description: panel.description,
-            params: z.toJSONSchema(inputSchema(panel)),
+            params: z.toJSONSchema(schema),
+            ...(Object.keys(options).length > 0 && { options }),
           })),
       ),
   )
@@ -98,7 +163,7 @@ function displayServer(store: DisplayStore, name: string) {
     {
       description: [
         `Shows a panel on the ${name}, or replaces the one with \`id\`. The display lays panels out itself; \`hint\` says where you'd like it. Kinds:`,
-        ...panels.map((panel) => `- ${panel.kind}: ${panel.description}`),
+        ...offered.map(({ panel }) => `- ${panel.kind}: ${panel.description}`),
       ].join('\n'),
       inputSchema: z.object({
         id: z
@@ -107,8 +172,8 @@ function displayServer(store: DisplayStore, name: string) {
           .describe('To replace a panel, or to name a new one.'),
         kind: z.enum(kinds),
         params: z.union(
-          panels.map((panel) =>
-            inputSchema(panel).describe(`For ${panel.kind}`),
+          offered.map(({ panel, schema }) =>
+            schema.describe(`For ${panel.kind}`),
           ),
         ),
         hint: Hint.optional(),
@@ -153,7 +218,11 @@ function displayServer(store: DisplayStore, name: string) {
   return server
 }
 
-export const mcpHandler = (store: DisplayStore, config: Config) =>
-  createMcpHandler(() => displayServer(store, config.name), {
+export const mcpHandler = (
+  store: DisplayStore,
+  config: Config,
+  lists: OptionLists,
+) =>
+  createMcpHandler(() => displayServer(store, config.name, lists), {
     onerror: (error) => console.error('mcp:', error),
   })

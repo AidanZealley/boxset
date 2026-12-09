@@ -20,6 +20,10 @@ export default defineConfig({
     strictPort: true,
     // The server owns the display; the page talks only to it, same origin
     // in dev as in production.
-    proxy: { '/state': server, '/mcp': server },
+    proxy: {
+      '/state': server,
+      '/mcp': server,
+      '/video': { target: server, ws: true },
+    },
   },
 })

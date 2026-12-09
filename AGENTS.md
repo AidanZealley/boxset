@@ -27,18 +27,31 @@ it before changing how state, layout or tools work.
   from the registry; no tool changes.
 - The TV page's store (`src/web/lib/display.ts`) only mirrors snapshots from
   `/state`. Input from the TV, when it comes, sends commands to the server.
+- Sources (`src/sources/`) are the only code that knows an outside service;
+  `frigate.ts` is the only code that knows Frigate. Contracts are per data
+  shape and live with their user (`VideoSource` in `src/server/video.ts`).
+- A param whose values come from a source declares `options` in its
+  `panel.ts` (the video kind: `{ camera: 'cameras' }`). `src/server/mcp.ts`
+  reads the lists once per request and turns that param into an enum, in
+  `show_panel` and `list_panels` alike; a kind with an empty list isn't
+  offered. The display keeps no copy, and kept params only check the type.
+  The Frigate source re-reads cameras every minute and calls
+  `notify.toolsChanged()` when they change.
+- The TV talks only to this server. Video goes through `/video/:camera/mse`
+  (go2rtc's MSE WebSocket, piped) and `/video/:camera/mjpeg` (Frigate's MJPEG,
+  piped); the view tries MSE and falls back to MJPEG.
 
 ## Running
 
 - `.env` needs `BOXSET_NAME` (the display's spoken name), `BOXSET_TOKEN`
   (for MCP) and `BOXSET_SCREEN_KEY` (for the TV page), each token from
-  `pnpm -s new-token`. See `.env.example`.
+  `pnpm -s new-token`; `BOXSET_FRIGATE_URL` adds cameras. See `.env.example`.
 - The TV page is `/?key=<BOXSET_SCREEN_KEY>`; the kiosk bookmarks it. The
-  page sends the key as `?key=` on `/state`, which refuses without it
-  (EventSource can't send headers). The key can only watch the display;
-  the MCP token can change it.
-- `pnpm dev` runs the server (port 4320) and Vite (port 5180) bound to all
-  interfaces. Share the LAN and tailnet URLs, not localhost.
+  page sends the key as `?key=` on `/state` and `/video/*`, which refuse
+  without it (EventSource and WebSocket can't send headers). The key can
+  only watch the display; the MCP token can change it.
+- `pnpm dev` runs the server (port 4320) and Vite (port 5180, proxying
+  `/state`, `/mcp` and `/video` with WebSockets) bound to all interfaces. Share the LAN and tailnet URLs, not localhost.
 - MCP is at `/mcp` with `Authorization: Bearer <token>`. Try tools with
   `npx @modelcontextprotocol/inspector --cli http://<host>:4320/mcp --transport http --header "Authorization: Bearer <token>" --method tools/list`.
 - State lives in `data/display.json`; delete it to start empty.
@@ -46,6 +59,9 @@ it before changing how state, layout or tools work.
   typechecks and tests one at a time.
 - Never connect a dev boxset to a live Familiar's main assistants, or change
   live Familiar's config. Use a test Familiar.
+- Frigate is live: only read from it (its config API and streams). Never
+  change it or the machine it runs on. Each video panel on an open TV page
+  is a live stream; close test pages when done.
 - The repo is public. Keep the home network out of tracked files: addresses,
   hostnames, tailnet names and tokens belong in `.env` or the gitignored
   `.plans`.
