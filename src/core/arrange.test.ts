@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { arrange, layout } from './arrange.ts'
-import type { Hint, Panel } from './display.ts'
+import { emptyDisplay, type Hint, type Panel } from './display.ts'
 
 const panel = (id: string, kind = 'text', hint: Hint | null = null): Panel => ({
   id,
@@ -70,7 +70,11 @@ describe('arrange', () => {
   it('shows only the focused panel while there is focus', () => {
     const panels = [panel('a'), panel('b'), panel('c')]
     expect(
-      layout({ panels, focus: { panel: 'a', until: null }, version: 1 }),
+      layout({
+        ...emptyDisplay,
+        panels,
+        focus: { panel: 'a', until: null },
+      }),
     ).toEqual({ slots: [{ area: 'full', panel: 'a' }], hidden: ['c', 'b'] })
   })
 })

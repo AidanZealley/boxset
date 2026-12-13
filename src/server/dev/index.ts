@@ -1,7 +1,7 @@
 import { Hono } from 'hono'
 import { streamSSE } from 'hono/streaming'
 import { z } from 'zod'
-import { Hint } from '../../core/display.ts'
+import { Hint, overlays } from '../../core/display.ts'
 import { type Command, CommandError } from '../../core/reduce.ts'
 import type { DisplayStore } from '../store.ts'
 import { createCallLog, recordCalls } from './calls.ts'
@@ -21,6 +21,28 @@ const CommandBody: z.ZodType<Command> = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('focus'),
     panel: z.string().nullable(),
+    seconds: z.number().optional(),
+  }),
+  z.object({
+    type: z.literal('set-timer'),
+    id: z.string().optional(),
+    title: z.string().optional(),
+    seconds: z.number(),
+  }),
+  z.object({ type: z.literal('cancel-timer'), timer: z.string() }),
+  z.object({
+    type: z.literal('save'),
+    slot: z.number(),
+    name: z.string().optional(),
+  }),
+  z.object({
+    type: z.literal('load'),
+    slot: z.union([z.number(), z.string()]),
+    fill: z.record(z.string(), z.unknown()).optional(),
+  }),
+  z.object({
+    type: z.literal('overlay'),
+    show: z.enum(overlays).nullable(),
     seconds: z.number().optional(),
   }),
   z.object({ type: z.literal('expire') }),

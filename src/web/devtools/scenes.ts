@@ -27,30 +27,21 @@ export const scenes: Scene[] = [
       },
       {
         type: 'show',
-        id: 'rice',
-        kind: 'timer',
-        params: { title: 'Rice', seconds: 18 * 60 },
-        hint: { area: 'top-right' },
+        id: 'timers',
+        kind: 'timers',
+        params: {},
+        hint: { area: 'right' },
       },
-      {
-        type: 'show',
-        id: 'oven',
-        kind: 'timer',
-        params: { title: 'Garlic bread', seconds: 90 },
-        hint: { area: 'bottom-right' },
-      },
+      { type: 'set-timer', id: 'rice', title: 'Rice', seconds: 18 * 60 },
+      { type: 'set-timer', id: 'oven', title: 'Garlic bread', seconds: 90 },
     ],
   },
   {
     name: 'Timers',
     commands: [
-      { type: 'show', kind: 'timer', params: { title: 'Eggs', seconds: 10 } },
-      { type: 'show', kind: 'timer', params: { title: 'Tea', seconds: 240 } },
-      {
-        type: 'show',
-        kind: 'timer',
-        params: { title: 'Bread', seconds: 2400 },
-      },
+      { type: 'set-timer', title: 'Eggs', seconds: 10 },
+      { type: 'set-timer', title: 'Tea', seconds: 240 },
+      { type: 'set-timer', title: 'Bread', seconds: 2400 },
       { type: 'show', kind: 'text', params: { body: 'Feed the cat' } },
     ],
   },
@@ -63,17 +54,22 @@ export const scenes: Scene[] = [
         kind: 'text',
         params: { title: 'Shopping', body: 'Milk\nEggs\nBread' },
       },
-      { type: 'show', kind: 'timer', params: { seconds: 300 } },
+      { type: 'set-timer', seconds: 300 },
       { type: 'focus', panel: 'note', seconds: 30 },
     ],
   },
 ]
 
-/** Removes every panel, then plays the scene. */
+/** Removes every panel and timer and the overlay, then plays the scene. */
 export const playScene = (display: Display | null, scene: Scene): Command[] => [
   ...(display?.panels ?? []).map((panel): Command => ({
     type: 'remove',
     panel: panel.id,
   })),
+  ...(display?.timers ?? []).map((timer): Command => ({
+    type: 'cancel-timer',
+    timer: timer.id,
+  })),
+  { type: 'overlay', show: null },
   ...scene.commands,
 ]

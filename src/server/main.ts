@@ -22,7 +22,8 @@ const config = loadConfig()
 const dev = config.dev ? (await import('./dev/index.ts')).devTools() : null
 const store = createDisplayStore(loadDisplay(config.stateFile), dev?.clock)
 store.subscribe((display) => saveDisplay(config.stateFile, display))
-// Clears focus that ran out while the server was down, then keeps time.
+// Clears focus and overlays that ran out while the server was down, and
+// rings timers that finished meanwhile, then keeps time.
 store.dispatch({ type: 'expire' })
 startScheduler(store)
 

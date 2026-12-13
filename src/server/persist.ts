@@ -24,11 +24,19 @@ export function loadDisplay(file: string): Display {
     throw error
   }
   const display = Display.parse(JSON.parse(text))
-  for (const panel of display.panels) {
+  const saved = display.layouts.flatMap((slot, index) =>
+    (slot?.panels ?? []).map(
+      (panel) => [`slot ${index + 1}'s`, panel] as const,
+    ),
+  )
+  for (const [where, panel] of [
+    ...display.panels.map((panel) => ['', panel] as const),
+    ...saved,
+  ]) {
     const kind = panelKinds.get(panel.kind)
     if (!kind?.params.safeParse(panel.params).success) {
       throw new Error(
-        `${file}: panel "${panel.id}" isn't a valid ${panel.kind} panel. Fix or delete the file.`,
+        `${file}: ${where ? `${where} ` : ''}panel "${panel.id}" isn't a valid ${panel.kind} panel. Fix or delete the file.`,
       )
     }
   }

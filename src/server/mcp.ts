@@ -4,8 +4,14 @@ import {
   McpServer,
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
-import { layout } from '../core/arrange.ts'
-import { type Display, Hint, Seconds } from '../core/display.ts'
+import { currentSlot, layout } from '../core/arrange.ts'
+import {
+  type Display,
+  Hint,
+  overlays,
+  Seconds,
+  SLOTS,
+} from '../core/display.ts'
 import {
   fromParams,
   inputSchema,
@@ -23,8 +29,9 @@ const reply = (value: unknown): CallToolResult => ({
 })
 
 /**
- * Where each panel is, for the Familiar to talk about ("the note top left").
- * Params are in the terms the Familiar sends them, as of `now`.
+ * Where each panel is, for the Familiar to talk about ("the note top left"),
+ * the timers, the saved layouts and the open overlay. Params and timers are
+ * in the terms the Familiar sends them, as of `now`.
  */
 const describe = (display: Display, withParams: boolean, now: number) => {
   const { slots, hidden } = layout(display)
@@ -40,10 +47,28 @@ const describe = (display: Display, withParams: boolean, now: number) => {
       }),
     }
   }
+  const current = currentSlot(display)
   return {
     focus: display.focus?.panel ?? null,
     showing: slots.map((slot) => entry(slot.panel, slot.area)),
     hidden: hidden.map((id) => entry(id)),
+    timers: display.timers.map(({ id, title, endsAt }) => {
+      const seconds = Math.max(0, Math.ceil((endsAt - now) / 1000))
+      return { id, ...(title && { title }), seconds, done: seconds === 0 }
+    }),
+    layouts: display.layouts.flatMap((saved, index) =>
+      saved
+        ? [
+            {
+              slot: index + 1,
+              ...(saved.name && { name: saved.name }),
+              panels: saved.panels.map(({ id, kind }) => ({ id, kind })),
+              ...(current === index + 1 && { showing: true }),
+            },
+          ]
+        : [],
+    ),
+    overlay: display.overlay?.show ?? null,
   }
 }
 
@@ -214,6 +239,82 @@ async function displayServer(
       change({
         type: 'focus',
         panel: panel ?? null,
+        ...(seconds !== undefined && { seconds }),
+      }),
+  )
+
+  server.registerTool(
+    'set_timer',
+    {
+      description: `Starts a countdown in the ${name}'s status bar (at most 4), or restarts the one with \`id\`. A finished one opens over the screen unless a timers panel is showing, until cancelled or the overlay is dismissed.`,
+      inputSchema: z.object({
+        id: z
+          .string()
+          .optional()
+          .describe('To restart a timer, or to name a new one.'),
+        title: z.string().optional(),
+        seconds: Seconds,
+      }),
+    },
+    ({ id, title, seconds }) =>
+      change({
+        type: 'set-timer',
+        seconds,
+        ...(id !== undefined && { id }),
+        ...(title !== undefined && { title }),
+      }),
+  )
+
+  server.registerTool(
+    'cancel_timer',
+    {
+      description: `Stops a timer on the ${name}, done or not.`,
+      inputSchema: z.object({ timer: z.string().describe('Its id.') }),
+    },
+    ({ timer }) => change({ type: 'cancel-timer', timer }),
+  )
+
+  server.registerTool(
+    'save_layout',
+    {
+      description: `Saves the ${name}'s panels to a slot (1-${SLOTS}), replacing what's there. Timers aren't saved; a timers panel keeps their place.`,
+      inputSchema: z.object({
+        slot: z.number().int().min(1).max(SLOTS),
+        name: z.string().optional().describe('To load it by name later.'),
+      }),
+    },
+    ({ slot, name }) =>
+      change({ type: 'save', slot, ...(name !== undefined && { name }) }),
+  )
+
+  server.registerTool(
+    'load_layout',
+    {
+      description: `Shows a saved layout on the ${name}, in place of its panels. \`fill\` gives some of its panels new params, by id (see get_display's layouts), as show_panel takes them.`,
+      inputSchema: z.object({
+        slot: z
+          .union([z.number().int().min(1).max(SLOTS), z.string()])
+          .describe('Its number, or its name.'),
+        fill: z.record(z.string(), z.unknown()).optional(),
+      }),
+    },
+    ({ slot, fill }) =>
+      change({ type: 'load', slot, ...(fill !== undefined && { fill }) }),
+  )
+
+  server.registerTool(
+    'show_overlay',
+    {
+      description: `Shows the timers, or the saved layouts, over the ${name}'s screen until dismissed or \`seconds\` pass. Leave out \`show\` to dismiss.`,
+      inputSchema: z.object({
+        show: z.enum(overlays).optional(),
+        seconds: Seconds.optional(),
+      }),
+    },
+    ({ show, seconds }) =>
+      change({
+        type: 'overlay',
+        show: show ?? null,
         ...(seconds !== undefined && { seconds }),
       }),
   )

@@ -26,7 +26,8 @@ Both take the screen key, as the TV page does:
 Tabs:
 
 - **Command**: `show` (kind, params, id, hint), `remove`, `focus` (with
-  seconds) and `expire`. A kind's form is built from its input schema
+  seconds), `set-timer`, `cancel-timer`, `save`, `load` (with fill as
+  JSON), `overlay` and `expire`. A kind's form is built from its input schema
   (`z.toJSONSchema(inputSchema(kind))`), so a new kind appears with no
   dev-tool code; params can also be edited as JSON. Sent to
   `POST /_dev/command`, which calls `store.dispatch`; a `CommandError`
@@ -34,7 +35,8 @@ Tabs:
 - **Calls**: the last 100 MCP tool calls: time, tool, arguments, and the
   result or error.
 - **Layout**: a map of the slots (area, panel id, kind, hint), the hidden
-  list, focus and its `until`, and `version`.
+  list, focus and its `until`, timers, the overlay, saved layouts (and
+  which is showing), and `version`.
 - **Clock**: how far the server's clock is ahead; buttons to jump it
   forward, and to reset. Also one-click scenes.
 

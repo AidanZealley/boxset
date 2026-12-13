@@ -1,7 +1,7 @@
 import type { PanelDefinition } from '../core/panel.ts'
 import { steps } from './steps/panel.ts'
 import { text } from './text/panel.ts'
-import { timer } from './timer/panel.ts'
+import { timers } from './timers/panel.ts'
 import { video } from './video/panel.ts'
 import { youtube } from './youtube/panel.ts'
 
@@ -9,7 +9,7 @@ import { youtube } from './youtube/panel.ts'
 export const panels = [
   text,
   steps,
-  timer,
+  timers,
   video,
   youtube,
 ] as const satisfies readonly PanelDefinition[]

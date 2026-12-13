@@ -148,3 +148,40 @@ export function layout(display: Display): Layout {
       .filter((id) => id !== focus.panel),
   }
 }
+
+/** What a set of panels looks like: each visible one's area, id and kind. */
+const arrangement = (panels: readonly Panel[]) => {
+  const kinds = new Map(panels.map((panel) => [panel.id, panel.kind]))
+  return JSON.stringify(
+    arrange(panels).slots.map(({ area, panel }) => [
+      area,
+      panel,
+      kinds.get(panel),
+    ]),
+  )
+}
+
+/**
+ * The saved layout that's showing: the first slot whose panels are
+ * arranged as the display's are (same ids and kinds in the same areas),
+ * whatever they show, so a loaded layout with new content still counts.
+ * Derived, so adding, removing or moving a panel clears it. Focus doesn't.
+ */
+export function currentSlot(display: Display): number | null {
+  if (display.panels.length === 0) {
+    return null
+  }
+  const showing = arrangement(display.panels)
+  const index = display.layouts.findIndex(
+    (saved) => saved !== null && arrangement(saved.panels) === showing,
+  )
+  return index === -1 ? null : index + 1
+}
+
+/** Whether a `timers` panel is on screen now. */
+export const timersInView = (display: Display) => {
+  const kinds = new Map(display.panels.map((panel) => [panel.id, panel.kind]))
+  return layout(display).slots.some(
+    (slot) => kinds.get(slot.panel) === 'timers',
+  )
+}

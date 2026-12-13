@@ -1,4 +1,4 @@
-import { gridOf, layout } from '../../core/arrange.ts'
+import { currentSlot, gridOf, layout } from '../../core/arrange.ts'
 import type { Display, Hint } from '../../core/display.ts'
 import { Badge } from '@/components/ui/badge.tsx'
 import { Button } from '@/components/ui/button.tsx'
@@ -55,7 +55,8 @@ export function SlotLabels({
 export function DisplaySummary({ display }: { display: Display }) {
   const now = useNow(500)
   const { hidden } = layout(display)
-  const { focus } = display
+  const { focus, overlay } = display
+  const current = currentSlot(display)
   return (
     <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">
       <dt className="text-muted-foreground">version</dt>
@@ -68,6 +69,33 @@ export function DisplaySummary({ display }: { display: Display }) {
       </dd>
       <dt className="text-muted-foreground">hidden</dt>
       <dd>{hidden.length ? hidden.join(', ') : 'none'}</dd>
+      <dt className="text-muted-foreground">timers</dt>
+      <dd>
+        {display.timers.length
+          ? display.timers
+              .map(
+                (timer) =>
+                  `${timer.id} ${timer.endsAt > now ? duration(timer.endsAt - now) : timer.rung ? 'rung' : 'done'}`,
+              )
+              .join(', ')
+          : 'none'}
+      </dd>
+      <dt className="text-muted-foreground">overlay</dt>
+      <dd>
+        {overlay
+          ? `${overlay.show}, ${overlay.until === null ? 'until dismissed' : `ends in ${duration(overlay.until - now)}`}`
+          : 'none'}
+      </dd>
+      <dt className="text-muted-foreground">layouts</dt>
+      <dd>
+        {display.layouts
+          .map((saved, index) =>
+            saved
+              ? `${index + 1}${saved.name ? ` ${saved.name}` : ''}${current === index + 1 ? ' (showing)' : ''}`
+              : `${index + 1} empty`,
+          )
+          .join(', ')}
+      </dd>
     </dl>
   )
 }

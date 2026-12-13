@@ -50,8 +50,9 @@ export function ClockControl() {
           </Button>
         </div>
         <p className="text-xs text-muted-foreground">
-          Timers and focus follow the jump at once. Reset moves time back, so a
-          done timer runs again. The offset isn’t saved; a restart resets it.
+          Timers, focus and overlays follow the jump at once. Reset moves time
+          back, so a done timer counts down again, but one that has rung won't
+          ring twice. The offset isn’t saved; a restart resets it.
         </p>
       </section>
 

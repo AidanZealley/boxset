@@ -44,18 +44,75 @@ export const Focus = z.object({
 export type Focus = z.infer<typeof Focus>
 
 /**
+ * A countdown, kept as its end time. Timers aren't panels: they outlive
+ * any layout, show in the status bar, and in a `timers` panel or overlay.
+ * `rung` records that its finish was announced (by `expire`), as `endsAt`
+ * stays in the past once it's done; whether it's done is derived from
+ * `endsAt` and the clock.
+ */
+export const Timer = z.object({
+  id: z.string(),
+  title: z.string().optional(),
+  /** Its whole length, for the ring. */
+  seconds: z.number(),
+  endsAt: z.number(),
+  rung: z.boolean(),
+})
+export type Timer = z.infer<typeof Timer>
+
+/** A saved layout: a copy of `panels`, as layout is derived from them. */
+export const Saved = z.object({
+  panels: z.array(Panel),
+  name: z.string().optional(),
+})
+export type Saved = z.infer<typeof Saved>
+
+/** What can open over the screen, one at a time. */
+export const overlays = ['timers', 'layouts'] as const
+export type OverlayShow = (typeof overlays)[number]
+
+/** An open overlay; `until: null` stays until dismissed. */
+export const Overlay = z.object({
+  show: z.enum(overlays),
+  until: z.number().nullable(),
+})
+export type Overlay = z.infer<typeof Overlay>
+
+/** How many layout slots there are, numbered from 1. */
+export const SLOTS = 4
+
+/** The most timers at once. */
+export const MAX_TIMERS = 4
+
+/**
  * The whole display: the only state there is. Layout and visibility are
- * derived from it by `arrange`.
+ * derived from it by `arrange`. Fields added after the first release
+ * default, so older state files still load.
  */
 export const Display = z.object({
   /** Newest last. */
   panels: z.array(Panel),
   focus: Focus.nullable(),
+  /** Oldest first. */
+  timers: z.array(Timer).max(MAX_TIMERS).default([]),
+  /** Slot n is index n - 1. */
+  layouts: z
+    .array(Saved.nullable())
+    .length(SLOTS)
+    .default(() => Array.from({ length: SLOTS }, () => null)),
+  overlay: Overlay.nullable().default(null),
   version: z.number().int(),
 })
 export type Display = z.infer<typeof Display>
 
-export const emptyDisplay: Display = { panels: [], focus: null, version: 0 }
+export const emptyDisplay: Display = {
+  panels: [],
+  focus: null,
+  timers: [],
+  layouts: Array.from({ length: SLOTS }, () => null),
+  overlay: null,
+  version: 0,
+}
 
 /** The most panels kept; showing another drops the oldest. */
 export const MAX_PANELS = 8

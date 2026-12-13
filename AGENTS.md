@@ -1,8 +1,9 @@
 # boxset
 
 A screen (first the kitchen TV) that Familiars arrange over MCP. The design,
-state model and stages are in `.plans/boxset.md` (local, not committed); read
-it before changing how state, layout or tools work.
+state model and stages are in `.plans/boxset.md`, and work beyond that first
+plan is in `.plans/features.md` (both local, not committed); read them
+before changing how state, layout or tools work.
 
 ## Rules the code relies on
 
@@ -15,9 +16,18 @@ it before changing how state, layout or tools work.
   `store.now` (injected in `createDisplayStore`), never `Date.now()`, and
   `reduce` gets it as `now`. `src/server/scheduler.ts` sends `expire` at
   `nextDeadline`; a new kind of deadline goes in `nextDeadline` and `expire`.
-- A kind whose Familiar-facing params differ from what's kept (a timer's
-  `seconds` vs `endsAt`) declares `input` in its `panel.ts`; see
+- A kind whose Familiar-facing params differ from what's kept (a YouTube
+  URL vs its video id) declares `input` in its `panel.ts`; see
   `src/core/panel.ts`.
+- Timers aren't panels: they're `display.timers` (at most 4), shown in the
+  status bar, in a `timers` panel and in the timers overlay. A timer's
+  `rung` records that its finish was announced; `expire` sets it, and
+  opens the timers overlay unless a `timers` panel is in view.
+- Saved layouts (`display.layouts`, slots 1–4) are copies of `panels`;
+  which one is showing is derived (`currentSlot`, by arrangement). The
+  overlay (`display.overlay`) is one value, so one overlay at a time. The
+  switcher's highlight moving from the old slot to the new is the TV's
+  transition, from its previous snapshot.
 - Layout is derived, never stored: `arrange` in `src/core/arrange.ts`. The TV
   page and `get_display` both call it, so they can't disagree.
 - `src/core`, `src/server` and each panel's `panel.ts` run on the server and
