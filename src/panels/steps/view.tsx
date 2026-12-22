@@ -1,49 +1,75 @@
+import { CheckIcon } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
+import { PanelCard, PanelLabel } from '../card.tsx'
 import type { PanelView } from '../view.ts'
 import type { steps } from './panel.ts'
 
 /** The method, with the current step lit and kept in view. */
 export const StepsView: PanelView<typeof steps> = ({ params }) => {
-  const currentStep = params.current
-  const current = useRef<HTMLLIElement>(null)
+  const { title, steps, current } = params
+  const list = useRef<HTMLOListElement>(null)
   useEffect(() => {
-    current.current?.scrollIntoView({ behavior: 'smooth', block: 'center' })
-  }, [currentStep])
+    const box = list.current!
+    const line = box.children[(current ?? 1) - 1] as HTMLElement | undefined
+    if (line) {
+      box.scrollTo({
+        top: line.offsetTop - (box.clientHeight - line.offsetHeight) / 2,
+        behavior: 'smooth',
+      })
+    }
+  }, [current])
   return (
-    <div className="flex size-full flex-col gap-[3cqh] p-[4cqmin] text-[max(18px,min(5.5cqh,3.6cqw))]">
-      {params.title && (
-        <h2 className="text-[0.75em] font-medium tracking-wide text-muted-foreground uppercase">
-          {params.title}
-        </h2>
+    <PanelCard className="gap-3 px-0 pb-2">
+      {(title || current) && (
+        <div className="flex justify-between gap-4 px-5">
+          <PanelLabel>{title}</PanelLabel>
+          {current && (
+            <PanelLabel className="shrink-0 tabular-nums">
+              {Math.min(current, steps.length)} of {steps.length}
+            </PanelLabel>
+          )}
+        </div>
       )}
-      <ol className="flex min-h-0 flex-1 flex-col gap-[0.4em] overflow-hidden">
-        {params.steps.map((step, index) => {
+      <ol
+        ref={list}
+        className="relative flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden px-2"
+      >
+        {steps.map((step, index) => {
           const number = index + 1
           const state =
-            currentStep === undefined || number > currentStep
+            current === undefined || number > current
               ? 'todo'
-              : number === currentStep
+              : number === current
                 ? 'now'
                 : 'done'
           return (
             <li
               key={index}
-              ref={state === 'now' ? current : undefined}
               className={cn(
-                'flex gap-[0.6em] rounded-lg px-[0.5em] py-[0.3em] leading-snug transition-colors',
-                state === 'now' && 'bg-primary text-primary-foreground',
+                'flex shrink-0 gap-4 rounded-lg px-3 py-3 text-2xl leading-9 transition-colors',
                 state === 'done' && 'text-muted-foreground',
+                state === 'now' &&
+                  'bg-muted py-4 text-3xl leading-10 font-medium',
               )}
             >
-              <span className="w-[1.4em] shrink-0 text-right font-semibold tabular-nums">
-                {number}
+              <span
+                className={cn(
+                  'grid size-9 shrink-0 place-items-center rounded-full border border-foreground/25 text-lg font-semibold tabular-nums',
+                  state === 'now' &&
+                    'border-primary bg-primary text-primary-foreground',
+                  state === 'done' && 'border-transparent bg-muted',
+                )}
+              >
+                {state === 'done' ? <CheckIcon className="size-5" /> : number}
               </span>
-              <span>{step}</span>
+              <span className="min-w-0 text-pretty wrap-break-word">
+                {step}
+              </span>
             </li>
           )
         })}
       </ol>
-    </div>
+    </PanelCard>
   )
 }

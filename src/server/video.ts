@@ -30,6 +30,9 @@ export function videoRoutes(source: VideoSource) {
     Variables: { live: { mse: string; mjpeg: string } }
   }>()
 
+  // What people call each camera, for the panel's label.
+  routes.get('/', async (c) => c.json(await source.cameras()))
+
   routes.use('/:camera/*', async (c, next) => {
     const live = await source.live(c.req.param('camera'))
     if (!live) {

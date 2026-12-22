@@ -1,13 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
 import { keyed } from '@/lib/key.ts'
+import type { Option } from '../../core/panel.ts'
 import type { PanelView } from '../view.ts'
+import { PanelCard, PanelChip } from '../card.tsx'
 import { playMse } from './mse.ts'
 import type { video } from './panel.ts'
 
-/** A new camera starts afresh, with MSE. */
-export const VideoView: PanelView<typeof video> = ({ params }) => (
-  <Camera key={params.camera} camera={params.camera} />
+/** A new camera starts afresh, with MSE. Its picture fills the card. */
+export const VideoView: PanelView<typeof video> = ({ params: { camera } }) => (
+  <PanelCard className="p-0">
+    <Camera key={camera} camera={camera} />
+  </PanelCard>
 )
+
+/** What people call `camera`, from the server; its id if that can't be had. */
+function useCameraName(camera: string) {
+  const [name, setName] = useState<string | null>(null)
+  useEffect(() => {
+    const abort = new AbortController()
+    fetch(keyed('/video'), { signal: abort.signal })
+      .then((response) => (response.ok ? response.json() : []))
+      .then(
+        (cameras: Option[]) =>
+          setName(cameras.find(({ id }) => id === camera)?.label ?? camera),
+        () => !abort.signal.aborted && setName(camera),
+      )
+    return () => abort.abort()
+  }, [camera])
+  return name
+}
 
 /**
  * MSE (full frame rate) when the camera has a go2rtc stream; otherwise
@@ -20,6 +41,7 @@ function Camera({ camera }: { camera: string }) {
   const [attempt, setAttempt] = useState(0)
   const [failed, setFailed] = useState(false)
   const videoRef = useRef<HTMLVideoElement>(null)
+  const name = useCameraName(camera)
   const path = `/video/${encodeURIComponent(camera)}`
 
   useEffect(() => {
@@ -60,7 +82,7 @@ function Camera({ camera }: { camera: string }) {
       {mode === 'mse' ? (
         <video
           ref={videoRef}
-          className="size-full object-contain"
+          className="size-full object-cover"
           autoPlay
           muted
           playsInline
@@ -70,17 +92,18 @@ function Camera({ camera }: { camera: string }) {
           <img
             key={attempt}
             alt=""
-            className="size-full object-contain"
+            className="size-full object-cover"
             src={`${keyed(`${path}/mjpeg`)}&try=${attempt}`}
             onError={() => setFailed(true)}
           />
         )
       )}
       {failed && (
-        <div className="absolute inset-0 flex items-center justify-center text-[6cqmin] text-muted-foreground">
-          {camera} is unavailable
+        <div className="absolute inset-0 flex items-center justify-center text-xl text-muted-foreground">
+          {name ?? camera} is unavailable
         </div>
       )}
+      {name && !failed && <PanelChip>{name}</PanelChip>}
     </div>
   )
 }

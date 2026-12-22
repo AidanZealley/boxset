@@ -32,6 +32,12 @@ before changing how state, layout or tools work.
   page and `get_display` both call it, so they can't disagree.
 - `src/core`, `src/server` and each panel's `panel.ts` run on the server and
   stay React-free (lint enforces it). Views are `src/panels/<kind>/view.tsx`.
+- The TV page has one size: `src/web/index.css` sets the root font size from
+  the screen, so use stock shadcn components and Tailwind's rem sizes, not
+  vh or vw. Panels are `PanelCard`s (`src/panels/card.tsx`) with no header:
+  one quiet label, or a chip over a picture.
+- Timers show soonest first (`soonestFirst`), a matter for the views; the
+  display keeps them in the order they were set.
 - A new panel kind is a `panel.ts` + `view.tsx`, listed in
   `src/panels/index.ts` and `src/panels/views.ts`. The MCP tools pick it up
   from the registry; no tool changes.
@@ -49,7 +55,8 @@ before changing how state, layout or tools work.
   `notify.toolsChanged()` when they change.
 - The TV talks only to this server. Video goes through `/video/:camera/mse`
   (go2rtc's MSE WebSocket, piped) and `/video/:camera/mjpeg` (Frigate's MJPEG,
-  piped); the view tries MSE and falls back to MJPEG.
+  piped); the view tries MSE and falls back to MJPEG. `/video` lists the
+  cameras' names, for the panel's label.
 - The clock is a `Clock` (`src/server/clock.ts`): `now()` plus jumps. Anything
   derived from the time as well as the display (the scheduler, `/state`)
   follows `store.clock.subscribe` as well as `store.subscribe`.
