@@ -6,6 +6,32 @@
 /* Panel views live outside the page's folder. */
 @source '../panels';
 
+/*
+ * The TV page's one size: 1rem is 26px at 1080p, from the screen's height
+ * (or width, when that's the tighter), so shadcn's components and Tailwind's
+ * sizes come out right for a TV without sizes of their own.
+ */
+html:has([data-screen]) {
+  font-size: min(2.4vh, 1.35vw);
+}
+
+@theme {
+  /* A finished timer: two quick blinks, then a rest. */
+  --animate-double-blink: double-blink 2.4s ease-in-out infinite;
+  @keyframes double-blink {
+    0%,
+    14%,
+    28%,
+    100% {
+      opacity: 1;
+    }
+    7%,
+    21% {
+      opacity: 0.25;
+    }
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 :root {

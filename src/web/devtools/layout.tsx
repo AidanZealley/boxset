@@ -24,7 +24,7 @@ export function SlotLabels({
   const { slots } = layout(display)
   const byId = new Map(display.panels.map((panel) => [panel.id, panel]))
   return (
-    <div className={cn('grid grid-cols-2 grid-rows-2 gap-2 p-2', className)}>
+    <div className={cn('grid grid-cols-2 grid-rows-2 gap-4 p-4', className)}>
       {slots.map(({ area, panel: id }) => {
         const panel = byId.get(id)!
         const grid = gridOf(area)

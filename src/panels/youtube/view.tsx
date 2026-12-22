@@ -1,16 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
+import { PanelCard, PanelChip } from '../card.tsx'
 import type { PanelView } from '../view.ts'
 import { type Player, youtubeApi } from './api.ts'
 import type { youtube } from './panel.ts'
 
 /** A new video or start makes a new player; `paused` applies to this one. */
 export const YoutubeView: PanelView<typeof youtube> = ({ params }) => (
-  <Video
-    key={`${params.video}@${params.start ?? 0}`}
-    video={params.video}
-    start={params.start ?? 0}
-    paused={params.paused ?? false}
-  />
+  <PanelCard className="p-0">
+    <Video
+      key={`${params.video}@${params.start ?? 0}`}
+      video={params.video}
+      start={params.start ?? 0}
+      paused={params.paused ?? false}
+    />
+  </PanelCard>
 )
 
 /** What the player's error codes mean, for the people watching. */
@@ -110,13 +113,9 @@ function Video({
       <div ref={host} className="absolute inset-0 [&>iframe]:size-full" />
       {/* Over the player, so a tap can't pause it behind the server's back. */}
       <div className="absolute inset-0" />
-      {muted && !error && (
-        <div className="absolute bottom-[4cqmin] left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-[3cqmin] py-[1.5cqmin] text-[3.5cqmin] whitespace-nowrap text-white">
-          Tap or press a key for sound
-        </div>
-      )}
+      {muted && !error && <PanelChip>Tap or press a key for sound</PanelChip>}
       {error !== null && (
-        <div className="absolute inset-0 flex items-center justify-center bg-black p-[6cqmin] text-center text-[5cqmin] text-muted-foreground">
+        <div className="absolute inset-0 flex items-center justify-center bg-black p-5 text-center text-xl text-muted-foreground">
           {problem(error)}
         </div>
       )}

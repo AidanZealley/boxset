@@ -1,6 +1,7 @@
 import type { Shape, Timer } from '../../core/display.ts'
 import { useDisplay, useNow } from '@/lib/display.ts'
 import { cn } from '@/lib/utils'
+import { PanelCard, PanelLabel } from '../card.tsx'
 import type { PanelView } from '../view.ts'
 import type { timers } from './panel.ts'
 
@@ -24,66 +25,88 @@ export function useLeft(timer: Timer, interval = 250) {
   }
 }
 
+/**
+ * Soonest first, so finished ones lead. By end time rather than time left,
+ * so the order changes only when a timer is set, never while they count.
+ */
+export const soonestFirst = (timers: readonly Timer[]) =>
+  timers.toSorted((a, b) => a.endsAt - b.endsAt)
+
+/** The line under a timer: it fills, then turns green and blinks when done. */
+export const TimerLine = ({
+  done,
+  progress,
+  className,
+}: {
+  done: boolean
+  progress: number
+  className?: string
+}) => (
+  <span
+    aria-hidden
+    className={cn(
+      'block shrink-0 overflow-hidden rounded-full',
+      done
+        ? 'bg-emerald-500 motion-safe:animate-double-blink'
+        : 'bg-foreground/15',
+      className,
+    )}
+  >
+    {!done && (
+      <span
+        className="block h-full bg-foreground transition-[width] duration-300 ease-linear"
+        style={{ width: `${Math.max(0, progress) * 100}%` }}
+      />
+    )}
+  </span>
+)
+
 /** Columns for `count` timers in a slot of `shape`. */
 const columns = (count: number, shape: Shape) =>
   shape === 'tall' ? 1 : shape === 'wide' || count <= 3 ? count : 2
 
 /**
- * All the timers on one card, side by side or stacked to suit `shape`,
- * with hairlines between them. Shared with the timers overlay, which
- * gives it the card.
+ * A card for each timer, side by side or stacked to suit `shape`. Shared
+ * with the timers overlay.
  */
 export function TimerGrid({
   timers,
   shape,
-  className,
 }: {
   timers: readonly Timer[]
   shape: Shape
-  className?: string
 }) {
+  // Room for the longest any of them gets, so their times are all one size.
+  const room = timers.some((timer) => timer.seconds >= 3600) ? 7 : 5
   return (
     <div
-      className={cn('grid size-full gap-px bg-border', className)}
+      className="grid size-full auto-rows-fr gap-4"
       style={{
         gridTemplateColumns: `repeat(${columns(timers.length, shape)}, minmax(0, 1fr))`,
       }}
     >
-      {timers.map((timer) => (
-        <TimerCell key={timer.id} timer={timer} />
+      {soonestFirst(timers).map((timer) => (
+        <TimerCard key={timer.id} timer={timer} room={room} />
       ))}
     </div>
   )
 }
 
-/** One timer: what's left, as large as fits. Done, it says so, gently pulsing. */
-function TimerCell({ timer }: { timer: Timer }) {
+function TimerCard({ timer, room }: { timer: Timer; room: number }) {
   const { done, text, progress } = useLeft(timer)
   return (
-    <div className="@container-[size] flex min-h-0 flex-col items-center justify-center gap-[4cqh] bg-card p-[6cqmin]">
-      {timer.title && (
-        <div className="max-w-full truncate text-[min(9cqh,6cqw)] font-medium tracking-wide uppercase opacity-70">
-          {timer.title}
-        </div>
-      )}
-      <div
-        className={cn(
-          'leading-none font-semibold tabular-nums',
-          done && 'animate-pulse',
-        )}
-        style={{
-          fontSize: `min(${timer.title ? 40 : 50}cqh, ${150 / text.length}cqw)`,
-        }}
-      >
-        {text}
+    <PanelCard>
+      {timer.title && <PanelLabel>{timer.title}</PanelLabel>}
+      <div className="@container-[size] flex min-h-0 flex-1 items-center">
+        <span
+          className="leading-none font-semibold tracking-tight tabular-nums"
+          style={{ fontSize: `min(85cqh, ${165 / room}cqw, 9rem)` }}
+        >
+          {text}
+        </span>
       </div>
-      <div className="h-[max(6px,2cqh)] w-4/5 overflow-hidden rounded-full bg-muted">
-        <div
-          className="h-full rounded-full bg-primary transition-[width] duration-300 ease-linear"
-          style={{ width: `${Math.min(1, progress) * 100}%` }}
-        />
-      </div>
-    </div>
+      <TimerLine done={done} progress={progress} className="h-1.5" />
+    </PanelCard>
   )
 }
 
@@ -94,9 +117,9 @@ export const TimersView: PanelView<typeof timers> = ({ shape }) => {
   const list = useDisplay((state) => state.display?.timers ?? none)
   if (list.length === 0) {
     return (
-      <div className="flex size-full items-center justify-center text-[min(8cqh,5cqw)] text-muted-foreground">
-        No timers
-      </div>
+      <PanelCard className="items-center justify-center">
+        <PanelLabel>No timers</PanelLabel>
+      </PanelCard>
     )
   }
   return <TimerGrid timers={list} shape={shape} />

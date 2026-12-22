@@ -61,7 +61,7 @@ function DevOverlay() {
         <>
           <SlotLabels
             display={display}
-            className="pointer-events-none fixed inset-0 z-40"
+            className="pointer-events-none fixed inset-x-0 top-20 bottom-0 z-40 pt-0"
           />
           <div className="fixed bottom-4 left-4 z-40 rounded-lg bg-background/90 p-2">
             <DisplaySummary display={display} />

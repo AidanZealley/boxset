@@ -5,12 +5,19 @@ import {
   gridOf,
   layout,
   shapeOf,
+  timersInView,
 } from '../core/arrange.ts'
 import type { Display, Panel, Timer } from '../core/display.ts'
-import { TimerGrid, useLeft } from '../panels/timers/view.tsx'
+import {
+  soonestFirst,
+  TimerGrid,
+  TimerLine,
+  useLeft,
+} from '../panels/timers/view.tsx'
 import type { PanelView } from '../panels/view.ts'
 import { icons, views } from '../panels/views.ts'
 import { Badge } from '@/components/ui/badge.tsx'
+import { Card, CardContent, CardFooter } from '@/components/ui/card.tsx'
 import { useDisplay, useNow } from '@/lib/display.ts'
 import { cn } from '@/lib/utils'
 
@@ -23,8 +30,11 @@ export function Screen() {
   const connected = useDisplay((state) => state.connected)
 
   return (
-    <main className="flex h-dvh w-dvw flex-col overflow-hidden">
-      <StatusBar timers={display?.timers ?? []} />
+    <main
+      data-screen
+      className="flex h-dvh w-dvw flex-col overflow-hidden text-base"
+    >
+      <StatusBar display={display} />
       <div className="relative min-h-0 flex-1">
         {display && <Panels display={display} />}
         {display?.overlay?.show === 'timers' && (
@@ -33,7 +43,10 @@ export function Screen() {
         {display?.overlay?.show === 'layouts' && <Switcher display={display} />}
       </div>
       {!connected && (
-        <Badge variant="secondary" className="absolute right-4 bottom-4">
+        <Badge
+          variant="secondary"
+          className="absolute right-6 bottom-6 z-20 h-8 px-3 text-base"
+        >
           Reconnecting…
         </Badge>
       )}
@@ -45,7 +58,7 @@ function Panels({ display }: { display: Display }) {
   const { slots } = layout(display)
   const byId = new Map(display.panels.map((panel) => [panel.id, panel]))
   return (
-    <div className="grid size-full grid-cols-2 grid-rows-2 gap-2 px-2 pb-2">
+    <div className="grid size-full grid-cols-2 grid-rows-2 gap-4 px-4 pb-4">
       {slots.length === 0 && <Clock />}
       {slots.map(({ area, panel: id }) => {
         const panel = byId.get(id)!
@@ -55,7 +68,7 @@ function Panels({ display }: { display: Display }) {
         return (
           <section
             key={id}
-            className="@container-[size] animate-in overflow-hidden rounded-xl bg-card text-card-foreground duration-300 fade-in"
+            className="min-h-0 min-w-0 animate-in duration-300 fade-in"
             style={{
               gridColumn: `${grid.column} / span ${grid.columns}`,
               gridRow: `${grid.row} / span ${grid.rows}`,
@@ -71,65 +84,70 @@ function Panels({ display }: { display: Display }) {
   )
 }
 
-/** The thin bar across the top: a ring for each timer, then the date and time. */
-function StatusBar({ timers }: { timers: readonly Timer[] }) {
+/** The time as people here write it, less any AM or PM, like a wall clock. */
+const wallTime = (date: Date) =>
+  new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' })
+    .formatToParts(date)
+    .filter(({ type }) => type !== 'dayPeriod')
+    .map(({ value }) => value)
+    .join('')
+    .trim()
+
+const longDate = (date: Date) =>
+  date.toLocaleDateString([], {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+  })
+
+/**
+ * Across the top: the timers, soonest first, then the date and time. Each
+ * steps aside when the screen already shows it large.
+ */
+function StatusBar({ display }: { display: Display | null }) {
   const now = new Date(useNow())
+  const showTimers =
+    display && !timersInView(display) && display.overlay?.show !== 'timers'
+  const showClock = display && layout(display).slots.length > 0
   return (
-    <header className="flex h-[6vh] shrink-0 items-center gap-[2vw] px-[1.5vw] text-[2.6vh]">
-      <ul className="flex items-center gap-[1.5vw]">
-        {timers.map((timer) => (
-          <TimerRing key={timer.id} timer={timer} />
-        ))}
+    <header className="flex h-20 shrink-0 items-center gap-8 px-5">
+      <ul className="flex min-w-0 flex-1 gap-7">
+        {showTimers &&
+          soonestFirst(display.timers).map((timer) => (
+            <BarTimer key={timer.id} timer={timer} />
+          ))}
       </ul>
-      <span className="ml-auto text-muted-foreground">
-        {now.toLocaleDateString([], {
-          weekday: 'short',
-          day: 'numeric',
-          month: 'short',
-        })}
-      </span>
-      <span className="font-semibold tabular-nums">
-        {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-      </span>
+      {showClock && (
+        <div className="flex items-baseline gap-4 whitespace-nowrap">
+          <span className="text-xl text-muted-foreground">{longDate(now)}</span>
+          <span className="text-4xl font-semibold tracking-tight tabular-nums">
+            {wallTime(now)}
+          </span>
+        </div>
+      )}
     </header>
   )
 }
 
-function TimerRing({ timer }: { timer: Timer }) {
+/** A timer in the bar: its name over what's left, on its line. */
+function BarTimer({ timer }: { timer: Timer }) {
   const { done, text, progress } = useLeft(timer, 1000)
-  const r = 15
-  const length = 2 * Math.PI * r
   return (
-    <li className="flex items-center gap-[0.5vw] rounded-full bg-muted py-[0.5vh] pr-[0.9vw] pl-[0.5vw]">
-      {/* Done, the full ring pulses; nothing else changes. */}
-      <svg
-        viewBox="0 0 36 36"
-        className={cn('size-[3vh] -rotate-90', done && 'animate-pulse')}
-      >
-        <circle
-          cx="18"
-          cy="18"
-          r={r}
-          fill="none"
-          strokeWidth="4"
-          className="stroke-foreground/15"
-        />
-        <circle
-          cx="18"
-          cy="18"
-          r={r}
-          fill="none"
-          strokeWidth="4"
-          strokeLinecap="round"
-          className="stroke-current transition-[stroke-dashoffset] duration-1000 ease-linear"
-          strokeDasharray={length}
-          strokeDashoffset={length * (1 - Math.min(1, progress))}
-        />
-      </svg>
+    <li className="flex min-w-28 flex-col justify-end">
       {timer.title && (
-        <span className="max-w-[12vw] truncate opacity-70">{timer.title}</span>
+        <span className="max-w-36 truncate text-base leading-5 text-muted-foreground">
+          {timer.title}
+        </span>
       )}
-      {!done && <span className="font-medium tabular-nums">{text}</span>}
+      <span className="text-2xl leading-7 font-semibold tracking-tight tabular-nums">
+        {text}
+      </span>
+      {/* Thicker once done, in the same space. */}
+      <TimerLine
+        done={done}
+        progress={progress}
+        className={done ? 'mt-1 h-1' : 'mt-1.5 h-0.5'}
+      />
     </li>
   )
 }
@@ -137,7 +155,7 @@ function TimerRing({ timer }: { timer: Timer }) {
 /** Over everything below the bar, with the layout dimmed behind. */
 function Backdrop({ children }: { children: ReactNode }) {
   return (
-    <div className="absolute inset-0 z-10 flex animate-in items-center justify-center bg-background/85 p-[4vmin] backdrop-blur-md duration-200 fade-in">
+    <div className="absolute inset-0 z-10 flex animate-in items-center justify-center bg-background/95 p-10 backdrop-blur-md duration-200 fade-in">
       {children}
     </div>
   )
@@ -146,9 +164,7 @@ function Backdrop({ children }: { children: ReactNode }) {
 function TimersOverlay({ timers }: { timers: readonly Timer[] }) {
   return (
     <Backdrop>
-      <div className="@container-[size] size-full max-h-[70vh] max-w-[80vw] overflow-hidden rounded-xl">
-        <TimerGrid timers={timers} shape="full" />
-      </div>
+      <TimerGrid timers={timers} shape="full" />
     </Backdrop>
   )
 }
@@ -174,28 +190,34 @@ function Switcher({ display }: { display: Display }) {
 
   return (
     <Backdrop>
-      <ol className="grid w-full grid-cols-4 gap-[2vw]">
+      <ol className="grid w-full grid-cols-4 gap-4">
         {display.layouts.map((saved, index) => {
           const slot = index + 1
           return (
-            <li
-              key={slot}
-              className={cn(
-                'flex flex-col gap-[1vh] rounded-2xl bg-card p-[1vw] text-card-foreground ring-foreground/70 transition-all duration-300 [&>*]:transition-opacity [&>*]:duration-300',
-                lit === slot ? 'scale-105 ring-2' : '[&>*]:opacity-50',
-              )}
-            >
-              <div className="flex items-baseline gap-[0.6vw] text-[2.4vh]">
-                <span className="font-semibold tabular-nums">{slot}</span>
-                <span className="truncate opacity-80">{saved?.name}</span>
-              </div>
-              {saved ? (
-                <Preview panels={saved.panels} />
-              ) : (
-                <div className="flex aspect-video items-center justify-center rounded-lg border-2 border-dashed border-current/20 text-[2vh] opacity-60">
-                  Empty
-                </div>
-              )}
+            <li key={slot}>
+              <Card
+                className={cn(
+                  'transition-shadow duration-300',
+                  lit === slot && 'ring-3 ring-primary',
+                )}
+              >
+                <CardContent>
+                  <Preview panels={saved?.panels ?? null} />
+                </CardContent>
+                <CardFooter className="gap-3 text-xl">
+                  <span className="text-muted-foreground tabular-nums">
+                    {slot}
+                  </span>
+                  <span
+                    className={cn(
+                      'truncate font-medium',
+                      !saved && 'text-muted-foreground',
+                    )}
+                  >
+                    {saved ? (saved.name ?? 'Unnamed') : 'Empty'}
+                  </span>
+                </CardFooter>
+              </Card>
             </li>
           )
         })}
@@ -204,28 +226,29 @@ function Switcher({ display }: { display: Display }) {
   )
 }
 
-/** A saved layout in miniature: each panel's icon and title where it sits. */
-function Preview({ panels }: { panels: readonly Panel[] }) {
-  const byId = new Map(panels.map((panel) => [panel.id, panel]))
+/** A saved layout in miniature: each panel's icon where it sits. */
+function Preview({ panels }: { panels: readonly Panel[] | null }) {
+  if (!panels) {
+    return (
+      <div className="aspect-video rounded-md border border-dashed border-foreground/25" />
+    )
+  }
+  const kinds = new Map(panels.map((panel) => [panel.id, panel.kind]))
   return (
-    <div className="grid aspect-video grid-cols-2 grid-rows-2 gap-[0.4vw]">
-      {arrange(panels).slots.map(({ area, panel: id }) => {
-        const panel = byId.get(id)!
-        const Icon = icons[panel.kind as keyof typeof icons]
+    <div className="grid aspect-video grid-cols-2 grid-rows-2 gap-1.5">
+      {arrange(panels).slots.map(({ area, panel }) => {
+        const Icon = icons[kinds.get(panel) as keyof typeof icons]
         const grid = gridOf(area)
         return (
           <div
-            key={id}
-            className="flex min-w-0 flex-col items-center justify-center gap-[0.5vh] rounded-md bg-current/10 p-[0.4vw] text-[1.6vh]"
+            key={panel}
+            className="grid place-items-center rounded-md bg-muted text-muted-foreground"
             style={{
               gridColumn: `${grid.column} / span ${grid.columns}`,
               gridRow: `${grid.row} / span ${grid.rows}`,
             }}
           >
-            {Icon && <Icon className="size-[3vh] opacity-80" />}
-            <span className="max-w-full truncate opacity-80">
-              {label(panel)}
-            </span>
+            {Icon && <Icon className="size-6" />}
           </div>
         )
       })}
@@ -233,32 +256,15 @@ function Preview({ panels }: { panels: readonly Panel[] }) {
   )
 }
 
-/** A short name for a panel: its title, camera, video or text, else its kind. */
-function label(panel: Panel) {
-  const params = panel.params as Record<string, unknown>
-  for (const key of ['title', 'camera', 'video', 'body']) {
-    if (typeof params[key] === 'string') {
-      return params[key]
-    }
-  }
-  return panel.kind
-}
-
 /** What an empty display shows. */
 function Clock() {
   const now = new Date(useNow())
   return (
-    <div className="col-span-2 row-span-2 flex flex-col items-center justify-center gap-[2vh]">
-      <div className="text-[22vh] leading-none font-semibold tabular-nums">
-        {now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+    <div className="col-span-2 row-span-2 flex flex-col items-center justify-center gap-6 pb-20">
+      <div className="text-[14rem] leading-none font-semibold tracking-tighter tabular-nums">
+        {wallTime(now)}
       </div>
-      <div className="text-[4vh] text-muted-foreground">
-        {now.toLocaleDateString([], {
-          weekday: 'long',
-          day: 'numeric',
-          month: 'long',
-        })}
-      </div>
+      <div className="text-4xl text-muted-foreground">{longDate(now)}</div>
     </div>
   )
 }
